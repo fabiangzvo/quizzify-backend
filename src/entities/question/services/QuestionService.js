@@ -11,13 +11,26 @@ async function insertManyQuestions(questions) {
 
   const response = await questions.reduce(async (accum, question) => {
     const accumulator = await accum;
-    const { options, description } = question;
+    const {
+      options,
+      description,
+      explanation,
+      timeLimit,
+      points,
+      difficulty,
+      shuffleOptions,
+    } = question;
 
     const optionIds = await insertManyOptions(options);
 
     const [response] = await QuestionModel.insertMany([
       {
         description,
+        explanation,
+        timeLimit,
+        points,
+        difficulty,
+        shuffleOptions,
         options: optionIds,
       },
     ]);

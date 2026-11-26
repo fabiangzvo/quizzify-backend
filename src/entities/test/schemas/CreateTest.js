@@ -8,14 +8,22 @@ module.exports = {
     description: { type: "string" },
     questions: {
       type: "array",
-      minItems: 10,
+      minItems: 2,
       items: {
         type: "object",
         properties: {
           description: { type: "string" },
+          explanation: { type: "string" },
+          timeLimit: { type: "number", minimum: 1 },
+          points: { type: "number", minimum: 0 },
+          difficulty: {
+            type: "string",
+            enum: ["easy", "medium", "hard"],
+          },
+          shuffleOptions: { type: "boolean" },
           options: {
             type: "array",
-            minItems: 4,
+            minItems: 2,
             items: {
               type: "object",
               required: ["description", "isCorrect"],
