@@ -32,7 +32,12 @@ async function getTestById(req, res) {
 
   const { testId } = params;
 
-  const test = await TestModel.findById(testId);
+  const test = await TestModel.findById(testId).populate({
+    path: "questions",
+    populate: {
+      path: "options",
+    },
+  });
 
   logger.info("TestController.getTest finished");
   return res.json(test);
@@ -51,7 +56,7 @@ async function getAllTests(req, res) {
       total: questions.length,
       description,
       topic,
-    })
+    }),
   );
 
   logger.info("TestController.getTest finished");
