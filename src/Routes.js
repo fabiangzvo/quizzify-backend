@@ -4,6 +4,7 @@ const TestsRoutes = require("./entities/test/TestsRoutes");
 const ResumeRoutes = require("./entities/resume/ResumeRoutes");
 const UsersRoutes = require("./entities/user/UsersRoutes");
 const QuestionsRoutes = require("./entities/question/QuestionsRoutes");
+const TopicsRoutes = require("./entities/topic/TopicsRoutes");
 const { validateAccess } = require("./middlewares/AuthMiddlewares");
 
 const mainRouter = Router();
@@ -14,5 +15,6 @@ mainRouter.use("/user", UsersRoutes);
 mainRouter.use("/test", validateAccess, TestsRoutes);
 mainRouter.use("/resume", validateAccess, ResumeRoutes);
 mainRouter.use("/question", validateAccess, QuestionsRoutes);
+mainRouter.use("/topic", validateAccess, TopicsRoutes);
 
 module.exports = mainRouter;

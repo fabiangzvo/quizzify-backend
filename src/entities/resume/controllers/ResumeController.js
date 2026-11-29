@@ -22,13 +22,12 @@ async function postResume(req, res) {
   const resume = await insertedResume.reduce(
     async (
       accum,
-      { time, correctAnswers, rating, test: testId, presentedAt, answers, _id }
+      { time, correctAnswers, rating, test: testId, presentedAt, answers, _id },
     ) => {
       const accumulator = await accum;
 
       const test = await TestModel.findById(testId);
 
-      console.log(_id);
       return [
         ...accumulator,
         {
@@ -42,7 +41,7 @@ async function postResume(req, res) {
         },
       ];
     },
-    Promise.resolve([])
+    Promise.resolve([]),
   );
 
   logger.info("ResumeController.postResume finished");
@@ -68,7 +67,7 @@ async function getAllResumes(req, res) {
   schemasValidation(getAllResumesSchema, query);
 
   const resumes = await ResumeModel.find({ user: query.userId }).populate(
-    "test"
+    "test",
   );
 
   logger.info("ResumeController.getAllResumes finished");

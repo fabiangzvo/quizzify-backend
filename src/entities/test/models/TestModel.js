@@ -15,12 +15,19 @@ const schema = new Schema(
       ref: "questions",
     },
     createdAt: { type: Date },
-    topic: { type: Schema.Types.String },
+    topics: {
+      type: [Schema.Types.ObjectId],
+      ref: "topics",
+    },
+    isPublished: {
+      type: Schema.Types.Boolean,
+      default: false,
+    },
   },
   {
     collection: "tests",
     timestamps: true,
-  }
+  },
 );
 
 module.exports = db.model("tests", schema);

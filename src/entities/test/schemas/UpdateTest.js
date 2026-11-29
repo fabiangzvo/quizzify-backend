@@ -4,8 +4,13 @@ module.exports = {
   minProperties: 1,
   properties: {
     title: { type: "string" },
-    topic: { type: "string" },
+    topics: {
+      type: "array",
+      minItems: 1,
+      items: { type: "string", minLength: 1 },
+    },
     description: { type: "string" },
+    isPublished: { type: "boolean" },
     questions: {
       type: "array",
       minItems: 1,

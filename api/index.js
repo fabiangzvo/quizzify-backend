@@ -27,4 +27,10 @@ app.use("/api", Routes);
 
 app.use(ErrorHandler);
 
+if (NODE_ENV === "dev") {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
 module.exports = app;

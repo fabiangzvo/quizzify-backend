@@ -1,4 +1,5 @@
 const TestModel = require("../../test/models/TestModel");
+const ResumeModel = require("../../resume/models/ResumeModel");
 const {
   schemasValidation,
 } = require("../../../utilities/http/SchemasValidator");
@@ -7,9 +8,11 @@ const {
   insertManyQuestions,
   upsertManyQuestions,
 } = require("../../question/services/QuestionService");
+const { resolveTopicIds } = require("../../topic/services/TopicService");
 
 const createTestSchema = require("../schemas/CreateTest");
 const updateTestSchema = require("../schemas/UpdateTest");
+const publishTestSchema = require("../schemas/PublishTest");
 
 async function postTest(req, res) {
   const { body, logger } = req;
@@ -17,13 +20,24 @@ async function postTest(req, res) {
 
   schemasValidation(createTestSchema, body);
 
-  const { title, questions, description, topic } = body;
+  const { title, questions, description, topics, isPublished } = body;
 
-  const insertedQuestions = await insertManyQuestions(questions);
-
-  const insertedTest = await TestModel.insertMany([
-    { title, description, questions: insertedQuestions, topic },
+  const [insertedQuestions, topicIds] = await Promise.all([
+    insertManyQuestions(questions),
+    resolveTopicIds(topics),
   ]);
+
+  const testPayload = {
+    title,
+    description,
+    questions: insertedQuestions,
+    topics: topicIds,
+  };
+  if (isPublished !== undefined) {
+    testPayload.isPublished = isPublished;
+  }
+
+  const insertedTest = await TestModel.insertMany([testPayload]);
 
   logger.info("TestController.postTest finished");
   return res.json(insertedTest);
@@ -35,12 +49,14 @@ async function getTestById(req, res) {
 
   const { testId } = params;
 
-  const test = await TestModel.findById(testId).populate({
-    path: "questions",
-    populate: {
-      path: "options",
-    },
-  });
+  const test = await TestModel.findById(testId)
+    .populate({
+      path: "questions",
+      populate: {
+        path: "options",
+      },
+    })
+    .populate("topics");
 
   logger.info("TestController.getTest finished");
   return res.json(test);
@@ -50,15 +66,16 @@ async function getAllTests(req, res) {
   const { logger } = req;
   logger.info("TestController.getTest starts");
 
-  const tests = await TestModel.find({});
+  const tests = await TestModel.find({}).populate("topics");
 
   const response = tests.map(
-    ({ title, questions, description, _id, topic }) => ({
+    ({ title, questions, description, _id, topics, isPublished }) => ({
       id: _id,
       title,
       total: questions.length,
       description,
-      topic,
+      topics,
+      isPublished: Boolean(isPublished),
     }),
   );
 
@@ -80,43 +97,121 @@ async function updateTest(req, res) {
     throw new NotFoundError("Test not found");
   }
 
-  const { title, description, topic, questions } = body;
+  const { title, description, topics, questions, isPublished } = body;
   const updateFields = {};
 
   if (title !== undefined) updateFields.title = title;
   if (description !== undefined) updateFields.description = description;
-  if (topic !== undefined) updateFields.topic = topic;
+  if (isPublished !== undefined) updateFields.isPublished = isPublished;
+  if (topics !== undefined) {
+    updateFields.topics = await resolveTopicIds(topics);
+  }
 
   if (questions !== undefined) {
     const upsertedIds = await upsertManyQuestions(questions);
     const existingSet = new Set(
-      existingTest.questions.map((id) => id.toString())
+      existingTest.questions.map((id) => id.toString()),
     );
     const newQuestionIds = upsertedIds.filter(
-      (id) => !existingSet.has(id.toString())
+      (id) => !existingSet.has(id.toString()),
     );
     if (newQuestionIds.length > 0) {
       updateFields.questions = [...existingTest.questions, ...newQuestionIds];
     }
   }
 
-  const populateQuery = {
-    path: "questions",
-    populate: {
-      path: "options",
+  const populateQuery = [
+    {
+      path: "questions",
+      populate: {
+        path: "options",
+      },
     },
-  };
+    { path: "topics" },
+  ];
 
   const updatedTest =
     Object.keys(updateFields).length > 0
       ? await TestModel.findByIdAndUpdate(
           testId,
           { $set: updateFields },
-          { new: true }
+          { new: true },
         ).populate(populateQuery)
       : await TestModel.findById(testId).populate(populateQuery);
 
   logger.info("TestController.updateTest finished");
+  return res.json(updatedTest);
+}
+
+async function getTestDetails(req, res) {
+  const { params, logger } = req;
+  logger.info("TestController.getTestDetails starts");
+
+  const { testId } = params;
+
+  const [test, totalAttempts] = await Promise.all([
+    TestModel.findById(testId)
+      .populate({
+        path: "questions",
+        select: "timeLimit points difficulty",
+      })
+      .populate("topics"),
+    ResumeModel.countDocuments({ test: testId }),
+  ]);
+
+  if (!test) {
+    throw new NotFoundError("Test not found");
+  }
+
+  const difficultyBreakdown = { easy: 0, medium: 0, hard: 0 };
+  let totalTimeLimit = 0;
+  let totalPoints = 0;
+
+  for (const question of test.questions) {
+    totalTimeLimit += question.timeLimit ?? 30;
+    totalPoints += question.points ?? 1000;
+    const level = question.difficulty ?? "medium";
+    if (difficultyBreakdown[level] !== undefined) {
+      difficultyBreakdown[level] += 1;
+    }
+  }
+
+  logger.info("TestController.getTestDetails finished");
+  return res.json({
+    _id: test._id,
+    title: test.title,
+    description: test.description,
+    topics: test.topics,
+    isPublished: Boolean(test.isPublished),
+    totalQuestions: test.questions.length,
+    questions: test.questions.map(({ _id }) => _id),
+    totalTimeLimit,
+    totalPoints,
+    difficultyBreakdown,
+    totalAttempts,
+  });
+}
+
+async function updateTestPublishStatus(req, res) {
+  const { params, body, logger } = req;
+  logger.info("TestController.updateTestPublishStatus starts");
+
+  schemasValidation(publishTestSchema, body);
+
+  const { testId } = params;
+  const { isPublished } = body;
+
+  const updatedTest = await TestModel.findByIdAndUpdate(
+    testId,
+    { $set: { isPublished } },
+    { new: true }
+  );
+
+  if (!updatedTest) {
+    throw new NotFoundError("Test not found");
+  }
+
+  logger.info("TestController.updateTestPublishStatus finished");
   return res.json(updatedTest);
 }
 
@@ -125,4 +220,6 @@ module.exports = {
   getAllTests,
   getTestById,
   updateTest,
+  getTestDetails,
+  updateTestPublishStatus,
 };
