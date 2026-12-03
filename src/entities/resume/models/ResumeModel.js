@@ -14,7 +14,9 @@ const schema = new Schema(
       type: Schema.Types.Number,
     },
     test: { type: Schema.Types.ObjectId, ref: "tests" },
-    user:{ type: Schema.Types.ObjectId, ref: "users" },
+    user: { type: Schema.Types.ObjectId, ref: "users" },
+    room: { type: Schema.Types.ObjectId, ref: "rooms", default: null },
+    participantName: { type: Schema.Types.String },
     presentedAt: { type: Date },
     answers: {
       type: [

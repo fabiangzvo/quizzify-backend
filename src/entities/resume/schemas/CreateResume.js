@@ -8,6 +8,8 @@ module.exports = {
     rating: { type: "number" },
     test: { type: "string" },
     user: { type: "string" },
+    room: { type: "string" },
+    participantName: { type: "string", minLength: 1 },
     presentedAt: { type: "string", format: "date-time" },
     answers: {
       type: "array",

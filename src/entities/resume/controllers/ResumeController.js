@@ -1,23 +1,70 @@
 const ResumeModel = require("../../resume/models/ResumeModel");
 const TestModel = require("../../test/models/TestModel");
+const RoomModel = require("../../room/models/RoomModel");
 const {
   schemasValidation,
 } = require("../../../utilities/http/SchemasValidator");
+const {
+  BadRequestError,
+  UnauthorizedError,
+} = require("../../../utilities/http/HttpErrors");
+const {
+  validateRoomAvailability,
+} = require("../../room/services/RoomService");
 
 const createResumeSchema = require("../schemas/CreateResume");
 const getAllResumesSchema = require("../schemas/getAllResumes");
 
 async function postResume(req, res) {
-  const { body, logger } = req;
+  const { body, user: authUser, logger } = req;
   logger.info("ResumeController.postResume starts");
 
   schemasValidation(createResumeSchema, body);
-  const { time, correctAnswers, rating, test, presentedAt, answers, user } =
-    body;
+  const {
+    time,
+    correctAnswers,
+    rating,
+    test,
+    presentedAt,
+    answers,
+    user,
+    room,
+    participantName,
+  } = body;
 
-  const insertedResume = await ResumeModel.insertMany([
-    { time, correctAnswers, rating, test, presentedAt, answers, user },
-  ]);
+  const resolvedUserId = (authUser && authUser._id) || user || null;
+
+  if (room) {
+    const existingRoom = await RoomModel.findById(room);
+    await validateRoomAvailability(existingRoom, resolvedUserId);
+
+    if (!existingRoom.allowGuest && !resolvedUserId) {
+      throw new UnauthorizedError("Authentication required for this room");
+    }
+
+    if (!resolvedUserId && !participantName) {
+      throw new BadRequestError(
+        "participantName is required for guest participants"
+      );
+    }
+  } else if (!resolvedUserId) {
+    throw new UnauthorizedError("Authentication required");
+  }
+
+  const resumePayload = {
+    time,
+    correctAnswers,
+    rating,
+    test,
+    presentedAt,
+    answers,
+  };
+
+  if (resolvedUserId) resumePayload.user = resolvedUserId;
+  if (room) resumePayload.room = room;
+  if (participantName) resumePayload.participantName = participantName;
+
+  const insertedResume = await ResumeModel.insertMany([resumePayload]);
 
   const resume = await insertedResume.reduce(
     async (

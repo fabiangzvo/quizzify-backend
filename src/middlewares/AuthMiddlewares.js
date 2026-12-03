@@ -28,4 +28,17 @@ function validateAccess(req, _res, next) {
   }
 }
 
-module.exports = { validateAccess };
+function optionalValidateAccess(req, _res, next) {
+  const {
+    headers: { authorization },
+  } = req;
+
+  if (!authorization) {
+    req.user = null;
+    return next();
+  }
+
+  return validateAccess(req, _res, next);
+}
+
+module.exports = { validateAccess, optionalValidateAccess };
