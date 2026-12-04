@@ -14,5 +14,8 @@ module.exports = {
       type: "string",
       pattern: "^[1-9]\\d*$",
     },
+    search: {
+      type: "string",
+    },
   },
 };

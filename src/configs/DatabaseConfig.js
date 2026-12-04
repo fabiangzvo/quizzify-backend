@@ -3,6 +3,7 @@ const { getLogger } = require("log4js");
 const { aggregatePaginate } = require("mongoose-aggregate-paginate-v2");
 
 aggregatePaginate.options = {
+  useFacet: false,
   customLabels: {
     docs: "data",
     totalDocs: "total",

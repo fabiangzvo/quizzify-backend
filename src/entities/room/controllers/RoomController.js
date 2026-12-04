@@ -73,7 +73,7 @@ async function getMyRooms(req, res) {
     matchStage.isActive = query.isActive === "true";
   }
 
-  const aggregate = RoomModel.aggregate([
+  const pipeline = [
     { $match: matchStage },
     {
       $lookup: {
@@ -92,6 +92,21 @@ async function getMyRooms(req, res) {
         preserveNullAndEmptyArrays: true,
       },
     },
+  ];
+
+  if (query.search && query.search.trim()) {
+    const escapedSearch = query.search
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const searchRegex = new RegExp(escapedSearch, "i");
+    pipeline.push({
+      $match: {
+        $or: [{ title: searchRegex }, { "test.title": searchRegex }],
+      },
+    });
+  }
+
+  pipeline.push(
     {
       $lookup: {
         from: "resume",
@@ -113,7 +128,9 @@ async function getMyRooms(req, res) {
         participantsMeta: 0,
       },
     },
-  ]);
+  );
+
+  const aggregate = RoomModel.aggregate(pipeline);
 
   const result = await RoomModel.aggregatePaginate(aggregate, {
     page,

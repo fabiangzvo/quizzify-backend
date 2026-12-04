@@ -1,3 +1,5 @@
+const { Types } = require("mongoose");
+
 const ResumeModel = require("../../resume/models/ResumeModel");
 const TestModel = require("../../test/models/TestModel");
 const RoomModel = require("../../room/models/RoomModel");
@@ -8,9 +10,7 @@ const {
   BadRequestError,
   UnauthorizedError,
 } = require("../../../utilities/http/HttpErrors");
-const {
-  validateRoomAvailability,
-} = require("../../room/services/RoomService");
+const { validateRoomAvailability } = require("../../room/services/RoomService");
 
 const createResumeSchema = require("../schemas/CreateResume");
 const getAllResumesSchema = require("../schemas/getAllResumes");
@@ -44,7 +44,7 @@ async function postResume(req, res) {
 
     if (!resolvedUserId && !participantName) {
       throw new BadRequestError(
-        "participantName is required for guest participants"
+        "participantName is required for guest participants",
       );
     }
   } else if (!resolvedUserId) {
@@ -113,13 +113,51 @@ async function getAllResumes(req, res) {
 
   schemasValidation(getAllResumesSchema, query);
 
-  const resumes = await ResumeModel.find({ user: query.userId }).populate(
-    "test",
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 10));
+
+  const pipeline = [
+    { $match: { user: new Types.ObjectId(query.userId) } },
+    {
+      $lookup: {
+        from: "tests",
+        localField: "test",
+        foreignField: "_id",
+        as: "test",
+      },
+    },
+    {
+      $unwind: {
+        path: "$test",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+  ];
+
+  if (query.search && query.search.trim()) {
+    const escapedSearch = query.search
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    pipeline.push({
+      $match: {
+        "test.title": { $regex: escapedSearch, $options: "i" },
+      },
+    });
+  }
+
+  const result = await ResumeModel.aggregatePaginate(
+    ResumeModel.aggregate(pipeline),
+    {
+      page,
+      limit,
+      sort: { createdAt: -1 },
+    },
   );
 
   logger.info("ResumeController.getAllResumes finished");
 
-  return res.json(resumes);
+  return res.json(result);
 }
 
 module.exports = { getAllResumes, getResumeById, postResume };

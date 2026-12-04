@@ -1,4 +1,5 @@
 const { Schema } = require("mongoose");
+const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 
 const { db } = require("../../../configs/DatabaseConfig");
 
@@ -33,5 +34,7 @@ const schema = new Schema(
     timestamps: true,
   }
 );
+
+schema.plugin(aggregatePaginate);
 
 module.exports = db.model("resume", schema);
