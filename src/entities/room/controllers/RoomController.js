@@ -1,4 +1,5 @@
 const dayjs = require("dayjs");
+const { Types } = require("mongoose");
 
 const {
   schemasValidation,
@@ -54,8 +55,8 @@ async function createRoom(req, res) {
 
   const createdRoom = await RoomModel.create(roomPayload);
 
-  logger.info("RoomController.createRoom finished");
   return res.json(formatRoomDates(createdRoom));
+  logger.info("RoomController.createRoom finished");
 }
 
 async function getMyRooms(req, res) {
@@ -64,29 +65,67 @@ async function getMyRooms(req, res) {
 
   schemasValidation(getRoomsSchema, query);
 
-  const filter = { owner: user._id };
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 10));
+
+  const matchStage = { owner: new Types.ObjectId(user._id) };
   if (query.isActive !== undefined) {
-    filter.isActive = query.isActive === "true";
+    matchStage.isActive = query.isActive === "true";
   }
 
-  const rooms = await RoomModel.find(filter)
-    .populate("test", "title description topics isPublished")
-    .sort({ createdAt: -1 });
+  const aggregate = RoomModel.aggregate([
+    { $match: matchStage },
+    {
+      $lookup: {
+        from: "tests",
+        localField: "test",
+        foreignField: "_id",
+        pipeline: [
+          { $project: { title: 1, description: 1, topics: 1, isPublished: 1 } },
+        ],
+        as: "test",
+      },
+    },
+    {
+      $unwind: {
+        path: "$test",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+    {
+      $lookup: {
+        from: "resume",
+        localField: "_id",
+        foreignField: "room",
+        pipeline: [{ $count: "count" }],
+        as: "participantsMeta",
+      },
+    },
+    {
+      $addFields: {
+        totalParticipants: {
+          $ifNull: [{ $arrayElemAt: ["$participantsMeta.count", 0] }, 0],
+        },
+      },
+    },
+    {
+      $project: {
+        participantsMeta: 0,
+      },
+    },
+  ]);
 
-  const enrichedRooms = await Promise.all(
-    rooms.map(async (room) => {
-      const totalParticipants = await ResumeModel.countDocuments({
-        room: room._id,
-      });
-      return {
-        ...formatRoomDates(room),
-        totalParticipants,
-      };
-    }),
-  );
+  const result = await RoomModel.aggregatePaginate(aggregate, {
+    page,
+    limit,
+    sort: { createdAt: -1 },
+  });
 
   logger.info("RoomController.getMyRooms finished");
-  return res.json(enrichedRooms);
+  return res.json({
+    ...result,
+    data: result.data.map(formatRoomDates),
+  });
 }
 
 async function joinRoomByCode(req, res) {
@@ -278,7 +317,7 @@ async function deleteRoom(req, res) {
   const deletedRoom = await RoomModel.findByIdAndUpdate(
     roomId,
     { $set: { isActive: false } },
-    { new: true }
+    { new: true },
   );
 
   logger.info("RoomController.deleteRoom finished");
