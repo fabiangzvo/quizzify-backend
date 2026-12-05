@@ -146,7 +146,7 @@ async function getMyRooms(req, res) {
 }
 
 async function joinRoomByCode(req, res) {
-  const { params, user, logger } = req;
+  const { params, query, user, logger } = req;
   logger.info("RoomController.joinRoomByCode starts");
 
   const normalizedCode = String(params.code || "")
@@ -165,7 +165,11 @@ async function joinRoomByCode(req, res) {
     throw new UnauthorizedError("Authentication required to join this room");
   }
 
-  await validateRoomAvailability(room, user ? user._id : null);
+  await validateRoomAvailability(
+    room,
+    user ? user._id : null,
+    query.participantName
+  );
 
   logger.info("RoomController.joinRoomByCode finished");
   return res.json({
@@ -204,14 +208,15 @@ async function getRoomResults(req, res) {
     .populate("user", "fullName userName email")
     .sort({ rating: -1, time: 1 });
 
-  const totalParticipants = resumes.length;
+  const totalAttempts = resumes.length;
   let sumRating = 0;
   let sumTime = 0;
   let highestRating = 0;
-  let lowestRating = totalParticipants > 0 ? resumes[0].rating || 0 : 0;
+  let lowestRating = totalAttempts > 0 ? resumes[0].rating || 0 : 0;
   const questionStatsMap = new Map();
+  const participantsMap = new Map();
 
-  const participants = resumes.map((resume) => {
+  for (const resume of resumes) {
     const rating = resume.rating || 0;
     const time = resume.time || 0;
     sumRating += rating;
@@ -229,13 +234,15 @@ async function getRoomResults(req, res) {
       if (ans.isCorrect) stat.correct += 1;
     }
 
-    return {
+    const displayName =
+      resume.participantName ||
+      (resume.user ? resume.user.fullName : "Guest");
+    const groupKey = resume.user
+      ? `user:${resume.user._id}`
+      : `guest:${displayName.trim().toLowerCase()}`;
+
+    const attemptEntry = {
       _id: resume._id,
-      user: resume.user || null,
-      participantName:
-        resume.participantName ||
-        (resume.user ? resume.user.fullName : "Guest"),
-      isGuest: !resume.user,
       rating,
       correctAnswers: resume.correctAnswers,
       time,
@@ -244,7 +251,38 @@ async function getRoomResults(req, res) {
         : null,
       answers: resume.answers,
     };
-  });
+
+    if (!participantsMap.has(groupKey)) {
+      participantsMap.set(groupKey, {
+        _id: resume._id,
+        user: resume.user || null,
+        participantName: displayName,
+        isGuest: !resume.user,
+        totalAttempts: 1,
+        rating,
+        bestRating: rating,
+        correctAnswers: resume.correctAnswers,
+        time,
+        presentedAt: attemptEntry.presentedAt,
+        attempts: [attemptEntry],
+      });
+    } else {
+      const existing = participantsMap.get(groupKey);
+      existing.totalAttempts += 1;
+      existing.attempts.push(attemptEntry);
+
+      if (
+        attemptEntry.presentedAt &&
+        (!existing.presentedAt ||
+          dayjs(attemptEntry.presentedAt).isAfter(dayjs(existing.presentedAt)))
+      ) {
+        existing.presentedAt = attemptEntry.presentedAt;
+      }
+    }
+  }
+
+  const participants = Array.from(participantsMap.values());
+  const totalParticipants = participants.length;
 
   const questionStats = Array.from(questionStatsMap.values()).map((stat) => ({
     ...stat,
@@ -259,15 +297,16 @@ async function getRoomResults(req, res) {
     room: formatRoomDates(room),
     metrics: {
       totalParticipants,
+      totalAttempts,
       averageRating:
-        totalParticipants > 0
-          ? Number((sumRating / totalParticipants).toFixed(2))
+        totalAttempts > 0
+          ? Number((sumRating / totalAttempts).toFixed(2))
           : 0,
       highestRating,
       lowestRating,
       averageTime:
-        totalParticipants > 0
-          ? Number((sumTime / totalParticipants).toFixed(2))
+        totalAttempts > 0
+          ? Number((sumTime / totalAttempts).toFixed(2))
           : 0,
     },
     questionStats,

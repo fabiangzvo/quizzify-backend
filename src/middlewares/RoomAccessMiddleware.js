@@ -15,7 +15,7 @@ function validateRoomAccess({ checkQuestion = false, checkTest = false } = {}) {
       const { params, query, user } = req;
       schemasValidation(getTestDetailsSchema, query);
 
-      const { roomCode } = query;
+      const { roomCode, participantName } = query;
 
       if (!roomCode && !user) {
         throw new UnauthorizedError();
@@ -26,6 +26,7 @@ function validateRoomAccess({ checkQuestion = false, checkTest = false } = {}) {
           roomCode,
           testId: checkTest ? params.testId : undefined,
           user,
+          participantName,
         });
 
         if (checkQuestion && params.questionId) {

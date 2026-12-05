@@ -36,13 +36,17 @@ async function postResume(req, res) {
 
   if (room) {
     const existingRoom = await RoomModel.findById(room);
-    await validateRoomAvailability(existingRoom, resolvedUserId);
+    await validateRoomAvailability(
+      existingRoom,
+      resolvedUserId,
+      participantName
+    );
 
     if (!existingRoom.allowGuest && !resolvedUserId) {
       throw new UnauthorizedError("Authentication required for this room");
     }
 
-    if (!resolvedUserId && !participantName) {
+    if (!resolvedUserId && (!participantName || !participantName.trim())) {
       throw new BadRequestError(
         "participantName is required for guest participants",
       );
@@ -62,7 +66,7 @@ async function postResume(req, res) {
 
   if (resolvedUserId) resumePayload.user = resolvedUserId;
   if (room) resumePayload.room = room;
-  if (participantName) resumePayload.participantName = participantName;
+  if (participantName) resumePayload.participantName = participantName.trim();
 
   const insertedResume = await ResumeModel.insertMany([resumePayload]);
 
