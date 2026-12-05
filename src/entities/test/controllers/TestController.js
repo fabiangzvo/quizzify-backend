@@ -9,6 +9,7 @@ const {
   upsertManyQuestions,
 } = require("../../question/services/QuestionService");
 const { resolveTopicIds } = require("../../topic/services/TopicService");
+const { formatRoomDates } = require("../../room/services/RoomService");
 
 const createTestSchema = require("../schemas/CreateTest");
 const updateTestSchema = require("../schemas/UpdateTest");
@@ -144,7 +145,7 @@ async function updateTest(req, res) {
 }
 
 async function getTestDetails(req, res) {
-  const { params, logger } = req;
+  const { params, room, logger } = req;
   logger.info("TestController.getTestDetails starts");
 
   const { testId } = params;
@@ -189,6 +190,7 @@ async function getTestDetails(req, res) {
     totalPoints,
     difficultyBreakdown,
     totalAttempts,
+    ...(room ? { room: formatRoomDates(room) } : {}),
   });
 }
 

@@ -1,10 +1,17 @@
 const { Router } = require("express");
 
 const { BaseRequestHandler } = require("../../utilities/http/HttpUtils");
+const { optionalValidateAccess } = require("../../middlewares/AuthMiddlewares");
+const { validateRoomAccess } = require("../../middlewares/RoomAccessMiddleware");
 const { getQuestionById } = require("./controllers/QuestionController");
 
-const testsRoutes = Router();
+const questionsRoutes = Router();
 
-testsRoutes.get("/:questionId", BaseRequestHandler(getQuestionById));
+questionsRoutes.get(
+  "/:questionId",
+  optionalValidateAccess,
+  validateRoomAccess({ checkQuestion: true }),
+  BaseRequestHandler(getQuestionById)
+);
 
-module.exports = testsRoutes;
+module.exports = questionsRoutes;

@@ -13,9 +13,9 @@ const mainRouter = Router();
 mainRouter.get("/", (_req, res) => res.send("OK"));
 
 mainRouter.use("/user", UsersRoutes);
-mainRouter.use("/test", validateAccess, TestsRoutes);
+mainRouter.use("/test", TestsRoutes);
 mainRouter.use("/resume", ResumeRoutes);
-mainRouter.use("/question", validateAccess, QuestionsRoutes);
+mainRouter.use("/question", QuestionsRoutes);
 mainRouter.use("/topic", validateAccess, TopicsRoutes);
 mainRouter.use("/room", RoomsRoutes);
 

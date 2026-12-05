@@ -5,6 +5,7 @@ const {
   BadRequestError,
   ForbiddenError,
   NotFoundError,
+  UnauthorizedError,
 } = require("../../../utilities/http/HttpErrors");
 const RoomModel = require("../models/RoomModel");
 const ResumeModel = require("../../resume/models/ResumeModel");
@@ -105,10 +106,28 @@ async function validateRoomAvailability(room, userId) {
   }
 }
 
+async function validateRoomAccessByCode({ roomCode, testId, user }) {
+  const normalizedCode = String(roomCode).trim().toUpperCase();
+  const room = await RoomModel.findOne({ code: normalizedCode });
+
+  await validateRoomAvailability(room, user ? user._id : null);
+
+  if (testId && String(room.test) !== String(testId)) {
+    throw new ForbiddenError("Room does not match this test");
+  }
+
+  if (!room.allowGuest && !user) {
+    throw new UnauthorizedError("Authentication required to join this room");
+  }
+
+  return room;
+}
+
 module.exports = {
   generateUniqueRoomCode,
   validateDateRange,
   getRoomStatus,
   formatRoomDates,
   validateRoomAvailability,
+  validateRoomAccessByCode,
 };

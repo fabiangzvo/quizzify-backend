@@ -2,6 +2,11 @@ const { Router } = require("express");
 
 const { BaseRequestHandler } = require("../../utilities/http/HttpUtils");
 const {
+  validateAccess,
+  optionalValidateAccess,
+} = require("../../middlewares/AuthMiddlewares");
+const { validateRoomAccess } = require("../../middlewares/RoomAccessMiddleware");
+const {
   postTest,
   getTestById,
   getAllTests,
@@ -12,12 +17,25 @@ const {
 
 const testsRoutes = Router();
 
-testsRoutes.post("/", BaseRequestHandler(postTest));
-testsRoutes.get("/", BaseRequestHandler(getAllTests));
-testsRoutes.get("/:testId/details", BaseRequestHandler(getTestDetails));
-testsRoutes.get("/:testId", BaseRequestHandler(getTestById));
-testsRoutes.put("/:testId", BaseRequestHandler(updateTest));
-testsRoutes.patch("/:testId/publish", BaseRequestHandler(updateTestPublishStatus));
-testsRoutes.put("/:testId/publish", BaseRequestHandler(updateTestPublishStatus));
+testsRoutes.post("/", validateAccess, BaseRequestHandler(postTest));
+testsRoutes.get("/", validateAccess, BaseRequestHandler(getAllTests));
+testsRoutes.get(
+  "/:testId/details",
+  optionalValidateAccess,
+  validateRoomAccess({ checkTest: true }),
+  BaseRequestHandler(getTestDetails)
+);
+testsRoutes.get("/:testId", validateAccess, BaseRequestHandler(getTestById));
+testsRoutes.put("/:testId", validateAccess, BaseRequestHandler(updateTest));
+testsRoutes.patch(
+  "/:testId/publish",
+  validateAccess,
+  BaseRequestHandler(updateTestPublishStatus)
+);
+testsRoutes.put(
+  "/:testId/publish",
+  validateAccess,
+  BaseRequestHandler(updateTestPublishStatus)
+);
 
 module.exports = testsRoutes;
