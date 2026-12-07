@@ -112,14 +112,54 @@ async function getMyRooms(req, res) {
         from: "resume",
         localField: "_id",
         foreignField: "room",
-        pipeline: [{ $count: "count" }],
+        pipeline: [
+          {
+            $group: {
+              _id: {
+                $cond: [
+                  { $ifNull: ["$user", false] },
+                  { $concat: ["user:", { $toString: "$user" }] },
+                  {
+                    $concat: [
+                      "guest:",
+                      {
+                        $toLower: {
+                          $trim: {
+                            input: { $ifNull: ["$participantName", "guest"] },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+              attempts: { $sum: 1 },
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              totalParticipants: { $sum: 1 },
+              totalAttempts: { $sum: "$attempts" },
+            },
+          },
+        ],
         as: "participantsMeta",
       },
     },
     {
       $addFields: {
         totalParticipants: {
-          $ifNull: [{ $arrayElemAt: ["$participantsMeta.count", 0] }, 0],
+          $ifNull: [
+            { $arrayElemAt: ["$participantsMeta.totalParticipants", 0] },
+            0,
+          ],
+        },
+        totalAttempts: {
+          $ifNull: [
+            { $arrayElemAt: ["$participantsMeta.totalAttempts", 0] },
+            0,
+          ],
         },
       },
     },

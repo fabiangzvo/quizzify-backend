@@ -18,14 +18,14 @@ const {
 const testsRoutes = Router();
 
 testsRoutes.post("/", validateAccess, BaseRequestHandler(postTest));
-testsRoutes.get("/", validateAccess, BaseRequestHandler(getAllTests));
+testsRoutes.get("/", optionalValidateAccess, BaseRequestHandler(getAllTests));
 testsRoutes.get(
   "/:testId/details",
   optionalValidateAccess,
-  validateRoomAccess({ checkTest: true }),
+  validateRoomAccess({ checkTest: true, allowPublic: true }),
   BaseRequestHandler(getTestDetails)
 );
-testsRoutes.get("/:testId", validateAccess, BaseRequestHandler(getTestById));
+testsRoutes.get("/:testId", optionalValidateAccess, BaseRequestHandler(getTestById));
 testsRoutes.put("/:testId", validateAccess, BaseRequestHandler(updateTest));
 testsRoutes.patch(
   "/:testId/publish",

@@ -3,7 +3,10 @@ const ResumeModel = require("../../resume/models/ResumeModel");
 const {
   schemasValidation,
 } = require("../../../utilities/http/SchemasValidator");
-const { NotFoundError } = require("../../../utilities/http/HttpErrors");
+const {
+  ForbiddenError,
+  NotFoundError,
+} = require("../../../utilities/http/HttpErrors");
 const {
   insertManyQuestions,
   upsertManyQuestions,
@@ -45,7 +48,7 @@ async function postTest(req, res) {
 }
 
 async function getTestById(req, res) {
-  const { params, logger } = req;
+  const { params, user, logger } = req;
   logger.info("TestController.getTest starts");
 
   const { testId } = params;
@@ -53,21 +56,32 @@ async function getTestById(req, res) {
   const test = await TestModel.findById(testId)
     .populate({
       path: "questions",
+      select: "-explanation",
       populate: {
         path: "options",
+        select: "-isCorrect",
       },
     })
     .populate("topics");
+
+  if (!test) {
+    throw new NotFoundError("Test not found");
+  }
+
+  if (!user && !test.isPublished) {
+    throw new ForbiddenError("Test is not published");
+  }
 
   logger.info("TestController.getTest finished");
   return res.json(test);
 }
 
 async function getAllTests(req, res) {
-  const { logger } = req;
-  logger.info("TestController.getTest starts");
+  const { user, logger } = req;
+  logger.info("TestController.getAllTests starts");
 
-  const tests = await TestModel.find({}).populate("topics");
+  const filter = user ? {} : { isPublished: true };
+  const tests = await TestModel.find(filter).populate("topics");
 
   const response = tests.map(
     ({ title, questions, description, _id, topics, isPublished }) => ({
@@ -145,7 +159,7 @@ async function updateTest(req, res) {
 }
 
 async function getTestDetails(req, res) {
-  const { params, room, logger } = req;
+  const { params, room, user, logger } = req;
   logger.info("TestController.getTestDetails starts");
 
   const { testId } = params;
@@ -162,6 +176,10 @@ async function getTestDetails(req, res) {
 
   if (!test) {
     throw new NotFoundError("Test not found");
+  }
+
+  if (!room && !user && !test.isPublished) {
+    throw new ForbiddenError("Test is not published");
   }
 
   const difficultyBreakdown = { easy: 0, medium: 0, hard: 0 };

@@ -9,7 +9,11 @@ const {
 const TestModel = require("../entities/test/models/TestModel");
 const getTestDetailsSchema = require("../entities/test/schemas/GetTestDetails");
 
-function validateRoomAccess({ checkQuestion = false, checkTest = false } = {}) {
+function validateRoomAccess({
+  checkQuestion = false,
+  checkTest = false,
+  allowPublic = false,
+} = {}) {
   return async (req, _res, next) => {
     try {
       const { params, query, user } = req;
@@ -17,7 +21,7 @@ function validateRoomAccess({ checkQuestion = false, checkTest = false } = {}) {
 
       const { roomCode, participantName } = query;
 
-      if (!roomCode && !user) {
+      if (!roomCode && !user && !allowPublic) {
         throw new UnauthorizedError();
       }
 
